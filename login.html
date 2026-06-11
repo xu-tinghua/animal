@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main style="max-width:520px">
+    <section class="panel">
+        <h2>用户登录</h2>
+        <form id="loginForm">
+            <label>用户名<input id="username" required></label>
+            <label>密码<input id="password" type="password" required></label>
+            <button type="submit" style="width:100%;margin-top:12px">登录</button>
+        </form>
+        <p class="muted" style="text-align:center;margin-top:14px">
+            没有账号？<a id="registerLink" href="/register">去注册</a>
+        </p>
+        <div id="msg" class="message"></div>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("login");
+document.getElementById("registerLink").href = pageHref("/register", "register.html");
+document.getElementById("loginForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        const user = await api("/api/users/login", {
+            method: "POST",
+            body: {
+                username: document.getElementById("username").value,
+                password: document.getElementById("password").value,
+            },
+        });
+        setCurrentUser(user);
+        showMessage("msg", "登录成功");
+        setTimeout(() => location.href = pageHref("/", "index.html"), 500);
+    } catch (err) {
+        showMessage("msg", err.message, true);
+    }
+});
+</script>
+</body>
+</html>

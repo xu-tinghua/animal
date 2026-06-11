@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>领养申请</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+    <section class="panel">
+        <h2>提交领养申请</h2>
+        <form id="adoptForm" class="grid">
+            <label>申请用户ID<input id="userId" type="number" required></label>
+            <label>待领养宠物<select id="petId" required></select></label>
+            <label style="grid-column:1/-1">家庭情况<textarea id="liveCondition"></textarea></label>
+            <label style="grid-column:1/-1">申请理由<textarea id="reason" required></textarea></label>
+            <button type="submit">提交申请</button>
+        </form>
+        <div id="formMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <div class="toolbar">
+            <h2>我的领养申请</h2>
+            <button class="secondary" onclick="loadMine()">刷新</button>
+        </div>
+        <table>
+            <thead>
+            <tr><th>ID</th><th>宠物</th><th>理由</th><th>状态</th><th>提交时间</th><th>审核说明</th></tr>
+            </thead>
+            <tbody id="myRows"></tbody>
+        </table>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("adopt");
+const user = currentUser();
+if (user) document.getElementById("userId").value = user.id;
+
+async function loadPets() {
+    const pets = await api("/api/pets/adoptable");
+    await fillSelect("petId", pets, "id", (p) => `${p.pet_name} · ${p.pet_type} · ${p.find_address || ""}`);
+}
+
+async function loadMine() {
+    const uid = document.getElementById("userId").value;
+    if (!uid) return;
+    try {
+        const rows = await api(`/api/adoptions/my/${uid}`);
+        renderRows("myRows", rows, ["id", "pet_name", "reason", (r) => `<span class="badge">${escapeHtml(r.apply_status_name)}</span>`, (r) => dateText(r.apply_time), "review_note"]);
+    } catch (err) {
+        showMessage("formMsg", err.message, true);
+    }
+}
+
+document.getElementById("adoptForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/adoptions/apply", {
+            method: "POST",
+            body: {
+                user_id: Number(document.getElementById("userId").value),
+                pet_id: Number(document.getElementById("petId").value),
+                reason: document.getElementById("reason").value,
+                live_condition: document.getElementById("liveCondition").value,
+            },
+        });
+        showMessage("formMsg", "申请已提交");
+        event.target.reset();
+        if (user) document.getElementById("userId").value = user.id;
+        await loadMine();
+    } catch (err) {
+        showMessage("formMsg", err.message, true);
+    }
+});
+
+loadPets().then(loadMine).catch((err) => showMessage("formMsg", err.message, true));
+</script>
+</body>
+</html>

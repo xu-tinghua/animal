@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>救助求助</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+    <section class="panel">
+        <h2>发布救助求助</h2>
+        <form id="helpForm" class="grid">
+            <label>用户ID<input id="helpUserId" type="number" required></label>
+            <label>位置<input id="address" required></label>
+            <label style="grid-column:1/-1">受伤情况<textarea id="animalDesc" required></textarea></label>
+            <label>图片路径<input id="helpImage" placeholder="可先在个人中心上传图片"></label>
+            <button type="submit">提交求助</button>
+        </form>
+        <div id="helpMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>我的救助任务</h2>
+        <div class="toolbar">
+            <input id="volunteerId" type="number" placeholder="志愿者用户ID" style="max-width:180px">
+            <button class="secondary" onclick="loadTasks()">查询任务</button>
+        </div>
+        <table>
+            <thead>
+            <tr><th>ID</th><th>宠物</th><th>地址</th><th>状态</th><th>创建时间</th></tr>
+            </thead>
+            <tbody id="taskRows"></tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>填写救助记录</h2>
+        <form id="recordForm" class="grid">
+            <label>任务ID<input id="taskId" type="number" required></label>
+            <label>志愿者ID<input id="recordVolunteerId" type="number" required></label>
+            <label style="grid-column:1/-1">救助详情<textarea id="rescueDetail"></textarea></label>
+            <label style="grid-column:1/-1">用药与救治<textarea id="medication"></textarea></label>
+            <label>图片路径<input id="recordImage"></label>
+            <button type="submit">提交记录</button>
+        </form>
+        <div id="recordMsg" class="message"></div>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("rescue");
+const user = currentUser();
+if (user) {
+    document.getElementById("helpUserId").value = user.id;
+    document.getElementById("volunteerId").value = user.id;
+    document.getElementById("recordVolunteerId").value = user.id;
+}
+
+document.getElementById("helpForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/rescue_helps/add", {
+            method: "POST",
+            body: {
+                user_id: Number(document.getElementById("helpUserId").value),
+                animal_desc: document.getElementById("animalDesc").value,
+                address: document.getElementById("address").value,
+                help_image: document.getElementById("helpImage").value,
+            },
+        });
+        showMessage("helpMsg", "救助求助已提交");
+        event.target.reset();
+        if (user) document.getElementById("helpUserId").value = user.id;
+    } catch (err) {
+        showMessage("helpMsg", err.message, true);
+    }
+});
+
+async function loadTasks() {
+    const uid = document.getElementById("volunteerId").value;
+    if (!uid) return;
+    try {
+        const rows = await api(`/api/rescues/volunteer/${uid}`);
+        renderRows("taskRows", rows, ["id", "pet_name", "task_address", (r) => `<span class="badge">${escapeHtml(r.task_status_name)}</span>`, (r) => dateText(r.create_time)]);
+    } catch (err) {
+        showMessage("recordMsg", err.message, true);
+    }
+}
+
+document.getElementById("recordForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/rescues/record/add", {
+            method: "POST",
+            body: {
+                task_id: Number(document.getElementById("taskId").value),
+                volunteer_id: Number(document.getElementById("recordVolunteerId").value),
+                rescue_detail: document.getElementById("rescueDetail").value,
+                medication: document.getElementById("medication").value,
+                record_image: document.getElementById("recordImage").value,
+            },
+        });
+        await api(`/api/rescues/${document.getElementById("taskId").value}/status`, {
+            method: "PUT",
+            body: { task_status: 2 },
+        });
+        showMessage("recordMsg", "救助记录已提交，任务已标记完成");
+        event.target.reset();
+        if (user) document.getElementById("recordVolunteerId").value = user.id;
+        loadTasks();
+    } catch (err) {
+        showMessage("recordMsg", err.message, true);
+    }
+});
+
+loadTasks();
+</script>
+</body>
+</html>

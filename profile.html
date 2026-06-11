@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+    <section class="panel">
+        <div class="toolbar">
+            <h2>个人中心</h2>
+            <input id="userId" type="number" placeholder="用户ID" style="max-width:180px">
+            <button onclick="loadCenter()">查询</button>
+        </div>
+        <div id="msg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>文件上传</h2>
+        <form id="uploadForm" class="grid">
+            <label>用户ID<input id="uploadUserId" type="number" required></label>
+            <label>文件类型
+                <select id="fileType">
+                    <option value="pet_photo">宠物照片</option>
+                    <option value="id_card">个人证件照</option>
+                    <option value="work_record">工作记录图片</option>
+                    <option value="agreement">协议文档</option>
+                </select>
+            </label>
+            <label>文件<input id="file" type="file" required></label>
+            <button type="submit">上传</button>
+        </form>
+        <div id="uploadMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>志愿者认证</h2>
+        <form id="volunteerForm" class="grid">
+            <label>用户ID<input id="volunteerUserId" type="number" required></label>
+            <label>院系<input id="department"></label>
+            <label>证件照<input id="cardFile" type="file" accept="image/*" required></label>
+            <div>
+                <img id="cardPreview" class="image-preview" alt="证件照预览">
+            </div>
+            <button type="submit">提交认证</button>
+        </form>
+        <div id="volunteerMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>领养申请</h2>
+        <table><thead><tr><th>宠物</th><th>状态</th><th>时间</th></tr></thead><tbody id="adoptRows"></tbody></table>
+    </section>
+    <section class="panel">
+        <h2>参与救助任务</h2>
+        <table><thead><tr><th>宠物</th><th>地址</th><th>状态</th><th>时间</th></tr></thead><tbody id="rescueRows"></tbody></table>
+    </section>
+    <section class="panel">
+        <h2>历史投喂记录</h2>
+        <table><thead><tr><th>点位</th><th>说明</th><th>时间</th></tr></thead><tbody id="feedRows"></tbody></table>
+    </section>
+    <section class="panel">
+        <h2>我的上传文件</h2>
+        <table><thead><tr><th>预览</th><th>类型</th><th>路径</th><th>时间</th><th>下载</th></tr></thead><tbody id="fileRows"></tbody></table>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("profile");
+const user = currentUser();
+if (user) {
+    document.getElementById("userId").value = user.id;
+    document.getElementById("uploadUserId").value = user.id;
+    document.getElementById("volunteerUserId").value = user.id;
+}
+
+async function loadCenter() {
+    const uid = document.getElementById("userId").value;
+    if (!uid) return;
+    try {
+        const data = await api(`/api/users/${uid}/center`);
+        renderRows("adoptRows", data.adoption_applications, ["pet_name", (r) => `<span class="badge">${escapeHtml(r.apply_status_name)}</span>`, (r) => dateText(r.apply_time)]);
+        renderRows("rescueRows", data.rescue_tasks, ["pet_name", "task_address", (r) => `<span class="badge">${escapeHtml(r.task_status_name)}</span>`, (r) => dateText(r.create_time)]);
+        renderRows("feedRows", data.feed_records, ["point_name", "feed_desc", (r) => dateText(r.feed_time)]);
+        await loadFiles();
+    } catch (err) {
+        showMessage("msg", err.message, true);
+    }
+}
+
+async function loadFiles() {
+    const uid = document.getElementById("userId").value;
+    if (!uid) return;
+    const rows = await api(`/api/uploads/my/${uid}`);
+    renderRows("fileRows", rows, [
+        (r) => r.file_path && /\.(png|jpe?g|gif|webp|bmp)$/i.test(r.file_path) ? `<img class="file-thumb" src="${fileUrl(r.file_path)}" alt="预览">` : "-",
+        "file_type",
+        "file_path",
+        (r) => dateText(r.upload_time),
+        (r) => `<a class="button secondary" href="${API_BASE}/api/uploads/download/${r.id}">下载</a>`
+    ]);
+}
+
+document.getElementById("uploadForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const formData = new FormData();
+    formData.append("user_id", document.getElementById("uploadUserId").value);
+    formData.append("file_type", document.getElementById("fileType").value);
+    formData.append("file", document.getElementById("file").files[0]);
+    try {
+        const data = await api("/api/uploads/file", { method: "POST", body: formData });
+        showMessage("uploadMsg", `上传成功，路径：${data.file_path}`);
+        event.target.reset();
+        if (user) document.getElementById("uploadUserId").value = user.id;
+        await loadFiles();
+    } catch (err) {
+        showMessage("uploadMsg", err.message, true);
+    }
+});
+
+document.getElementById("cardFile").addEventListener("change", () => {
+    const file = document.getElementById("cardFile").files[0];
+    const preview = document.getElementById("cardPreview");
+    if (!file) {
+        preview.style.display = "none";
+        preview.src = "";
+        return;
+    }
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+});
+
+document.getElementById("volunteerForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        const file = document.getElementById("cardFile").files[0];
+        if (!file) {
+            showMessage("volunteerMsg", "请先选择证件照", true);
+            return;
+        }
+        const formData = new FormData();
+        formData.append("user_id", document.getElementById("volunteerUserId").value);
+        formData.append("file_type", "id_card");
+        formData.append("file", file);
+        const uploaded = await api("/api/uploads/file", { method: "POST", body: formData });
+        await api("/api/volunteers/apply", {
+            method: "POST",
+            body: {
+                user_id: Number(document.getElementById("volunteerUserId").value),
+                department: document.getElementById("department").value,
+                card_img: uploaded.file_path,
+            },
+        });
+        showMessage("volunteerMsg", "认证申请已提交");
+        event.target.reset();
+        if (user) document.getElementById("volunteerUserId").value = user.id;
+        document.getElementById("cardPreview").style.display = "none";
+        await loadFiles();
+    } catch (err) {
+        showMessage("volunteerMsg", err.message, true);
+    }
+});
+
+loadCenter();
+</script>
+</body>
+</html>

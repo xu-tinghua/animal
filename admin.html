@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>后台管理</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+    <section class="panel">
+        <h2>统计报表</h2>
+        <div class="grid" id="summaryGrid"></div>
+        <h3>月度健康数据</h3>
+        <table><thead><tr><th>月份</th><th>健康档案数</th><th>已疫苗</th><th>已绝育</th></tr></thead><tbody id="healthRows"></tbody></table>
+        <div id="adminMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>用户管理</h2>
+        <table><thead><tr><th>ID</th><th>用户名</th><th>姓名</th><th>电话</th><th>角色</th><th>状态</th><th>操作</th></tr></thead><tbody id="userRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>志愿者认证审核</h2>
+        <table><thead><tr><th>ID</th><th>用户</th><th>院系</th><th>证件照</th><th>状态</th><th>操作</th></tr></thead><tbody id="volunteerRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>宠物信息管理</h2>
+        <form id="petForm" class="grid">
+            <label>名称<input id="petName" required></label>
+            <label>类型<input id="petType" required></label>
+            <label>品种<input id="breed"></label>
+            <label>年龄<input id="age"></label>
+            <label>发现地点<input id="findAddress"></label>
+            <label>图片路径<input id="petImage"></label>
+            <label>状态<select id="petStatus"><option value="0">待救助</option><option value="1">救助中</option><option value="2">待领养</option><option value="3">已领养</option><option value="4">离世</option></select></label>
+            <button type="submit">新增宠物</button>
+        </form>
+        <table><thead><tr><th>ID</th><th>名称</th><th>类型</th><th>地点</th><th>状态</th><th>操作</th></tr></thead><tbody id="petRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>健康档案录入</h2>
+        <form id="healthForm" class="grid">
+            <label>宠物<select id="healthPetId" required></select></label>
+            <label>疫苗<select id="vaccine"><option value="0">否</option><option value="1">是</option></select></label>
+            <label>绝育<select id="sterile"><option value="0">否</option><option value="1">是</option></select></label>
+            <label style="grid-column:1/-1">体检结果<textarea id="examResult"></textarea></label>
+            <button type="submit">新增健康档案</button>
+        </form>
+    </section>
+
+    <section class="panel">
+        <h2>领养申请审核</h2>
+        <table><thead><tr><th>ID</th><th>用户</th><th>宠物</th><th>理由</th><th>状态</th><th>操作</th></tr></thead><tbody id="adoptionRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>救助任务派发</h2>
+        <form id="taskForm" class="grid">
+            <label>宠物<select id="taskPetId" required></select></label>
+            <label>求助ID<input id="helpId" type="number"></label>
+            <label>管理员ID<input id="adminId" type="number" required></label>
+            <label>志愿者ID<input id="taskVolunteerId" type="number"></label>
+            <label style="grid-column:1/-1">救助地址<input id="taskAddress" required></label>
+            <button type="submit">创建任务</button>
+        </form>
+        <table><thead><tr><th>ID</th><th>宠物</th><th>志愿者</th><th>地址</th><th>状态</th><th>操作</th></tr></thead><tbody id="taskRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>救助求助信息</h2>
+        <table><thead><tr><th>ID</th><th>用户</th><th>地址</th><th>情况</th><th>状态</th></tr></thead><tbody id="helpRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>投喂点位管理</h2>
+        <form id="pointForm" class="grid">
+            <label>点位名称<input id="pointName" required></label>
+            <label>地址<input id="pointAddress" required></label>
+            <label>状态<select id="pointStatus"><option value="1">正常</option><option value="0">停用</option></select></label>
+            <button type="submit">新增点位</button>
+        </form>
+        <table><thead><tr><th>ID</th><th>点位</th><th>地址</th><th>状态</th><th>操作</th></tr></thead><tbody id="pointRows"></tbody></table>
+    </section>
+
+    <section class="panel">
+        <h2>投喂与补给记录</h2>
+        <div class="grid">
+            <div>
+                <h3>投喂记录</h3>
+                <table><thead><tr><th>点位</th><th>志愿者</th><th>说明</th><th>时间</th></tr></thead><tbody id="feedRows"></tbody></table>
+            </div>
+            <div>
+                <h3>物资补给</h3>
+                <table><thead><tr><th>点位</th><th>志愿者</th><th>说明</th><th>时间</th></tr></thead><tbody id="supplyRows"></tbody></table>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script src="/static/app.js"></script>
+<script>
+// ====================== 全局按钮函数（onclick 100% 能找到）======================
+window.toggleUser = async function(id, status) {
+    await api(`/api/users/${id}/status`, { method: "PUT", body: { status } });
+    loadUsers();
+};
+window.deleteUser = async function(id) {
+    if (!confirm("确认删除该用户？")) return;
+    await api(`/api/users/${id}`, { method: "DELETE" });
+    loadUsers();
+};
+window.reviewVolunteer = async function(id, status) {
+    await api(`/api/volunteers/review/${id}`, { method: "PUT", body: { apply_status: status, review_note: "审核" } });
+    loadVolunteers();
+    loadUsers();
+};
+window.setPetStatus = async function(id, status) {
+    await api(`/api/pets/status/${id}`, { method: "PUT", body: { pet_status: status } });
+    loadPets();
+};
+window.deletePet = async function(id) {
+    if (!confirm("确认删除该宠物？")) return;
+    await api(`/api/pets/${id}`, { method: "DELETE" });
+    loadPets();
+};
+window.reviewAdoption = async function(id, status) {
+    await api(`/api/adoptions/review/${id}`, { method: "PUT", body: { apply_status: status } });
+    loadAdoptions();
+    loadPets();
+};
+window.finishTask = async function(id) {
+    await api(`/api/rescues/${id}/status`, { method: "PUT", body: { task_status: 2 } });
+    loadRescue();
+};
+window.deleteTask = async function(id) {
+    if (!confirm("确认删除该救助任务？")) return;
+    await api(`/api/rescues/${id}`, { method: "DELETE" });
+    loadRescue();
+};
+window.togglePoint = async function(id, status) {
+    await api(`/api/feeds/point/${id}`, { method: "PUT", body: { status } });
+    loadFeed();
+};
+window.deletePoint = async function(id) {
+    if (!confirm("确认删除该点位？")) return;
+    await api(`/api/feeds/point/${id}`, { method: "DELETE" });
+    loadFeed();
+};
+
+// ====================== 页面加载逻辑 ======================
+initNav("admin");
+if (!ensureAdminPage()) throw "";
+
+const user = currentUser();
+document.getElementById("adminId").value = user?.id || 1;
+
+async function loadStats() {
+    const [summary, health] = await Promise.all([api("/api/stats/summary"), api("/api/stats/monthly-health")]);
+    const items = [["宠物总数", summary.total_pets], ["救助数", summary.rescue_count], ["领养成功率", `${summary.adoption_success_rate}%`], ["活跃志愿者", summary.active_volunteers]];
+    document.getElementById("summaryGrid").innerHTML = items.map(([label, value]) => `<div class="card"><h3>${label}</h3><strong style="font-size:26px">${escapeHtml(value)}</strong></div>`).join("");
+    renderRows("healthRows", health, ["月份", "健康档案数", "已疫苗", "已绝育"]);
+}
+async function loadUsers() {
+    const rows = await api("/api/users/all");
+    renderRows("userRows", rows, ["id","username","real_name","phone",r=>roleNames[r.role]||"-",r=>r.status===1?"正常":"禁用",r=>`<button onclick="toggleUser(${r.id},${r.status===1?0:1})">${r.status===1?"禁用":"启用"}</button> <button class="danger" onclick="deleteUser(${r.id})">删除</button>`]);
+}
+async function loadVolunteers() {
+    const rows = await api("/api/volunteers/all");
+    renderRows("volunteerRows", rows, ["id","username","department",r=>r.card_img?`<a href="${fileUrl(r.card_img)}" target="_blank"><img class="file-thumb" src="${fileUrl(r.card_img)}"></a>`:"-",r=>`<span class="badge">${escapeHtml(r.apply_status_name)}</span>`,r=>`<button onclick="reviewVolunteer(${r.id},1)">通过</button> <button class="danger" onclick="reviewVolunteer(${r.id},2)">驳回</button>`]);
+}
+async function loadPets() {
+    const rows = await api("/api/pets/all");
+    renderRows("petRows", rows, ["id","pet_name","pet_type","find_address",r=>`<span class="badge">${escapeHtml(r.pet_status_name)}</span>`,r=>`<button onclick="setPetStatus(${r.id},2)">待领养</button> <button onclick="setPetStatus(${r.id},4)">离世</button> <button class="danger" onclick="deletePet(${r.id})">删除</button>`]);
+    await fillSelect("healthPetId", rows, "id", p=>`${p.pet_name}·${p.pet_status_name}`);
+    await fillSelect("taskPetId", rows, "id", p=>`${p.pet_name}·${p.pet_status_name}`);
+}
+async function loadAdoptions() {
+    const rows = await api("/api/adoptions/all");
+    renderRows("adoptionRows", rows, ["id","username","pet_name","reason",r=>`<span class="badge">${escapeHtml(r.apply_status_name)}</span>`,r=>`<button onclick="reviewAdoption(${r.id},1)">通过</button> <button class="danger" onclick="reviewAdoption(${r.id},2)">驳回</button>`]);
+}
+async function loadRescue() {
+    const [tasks, helps] = await Promise.all([api("/api/rescues/all"), api("/api/rescue_helps/all")]);
+    renderRows("taskRows", tasks, ["id","pet_name","volunteer_name","task_address",r=>`<span class="badge">${escapeHtml(r.task_status_name)}</span>`,r=>`<button onclick="finishTask(${r.id})">完成</button> <button class="danger" onclick="deleteTask(${r.id})">删除</button>`]);
+    renderRows("helpRows", helps, ["id","username","address","animal_desc",r=>`<span class="badge">${escapeHtml(r.handle_status_name)}</span>`]);
+}
+async function loadFeed() {
+    const [points, feeds, supplies] = await Promise.all([api("/api/feeds/point/all"), api("/api/feeds/record/all"), api("/api/feeds/supply/all")]);
+    renderRows("pointRows", points, ["id","point_name","address",r=>`<span class="badge">${escapeHtml(r.status_name)}</span>`,r=>`<button onclick="togglePoint(${r.id},${r.status===1?0:1})">${r.status===1?"停用":"启用"}</button> <button class="danger" onclick="deletePoint(${r.id})">删除</button>`]);
+    renderRows("feedRows", feeds, ["point_name","real_name","feed_desc",r=>dateText(r.feed_time)]);
+    renderRows("supplyRows", supplies, ["point_name","real_name","supply_desc",r=>dateText(r.supply_time)]);
+}
+
+document.getElementById("petForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    await api("/api/pets/add",{method:"POST",body:{
+        pet_name:document.getElementById("petName").value,
+        pet_type:document.getElementById("petType").value,
+        breed:document.getElementById("breed").value,
+        age:document.getElementById("age").value,
+        find_address:document.getElementById("findAddress").value,
+        pet_image:document.getElementById("petImage").value,
+        pet_status:Number(document.getElementById("petStatus").value)
+    }});
+    e.target.reset(); loadPets();
+});
+document.getElementById("healthForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    await api("/api/pet_health/add",{method:"POST",body:{
+        pet_id:Number(document.getElementById("healthPetId").value),
+        vaccine:Number(document.getElementById("vaccine").value),
+        sterile:Number(document.getElementById("sterile").value),
+        exam_result:document.getElementById("examResult").value
+    }});
+    e.target.reset(); loadStats();
+});
+document.getElementById("taskForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    await api("/api/rescues/publish",{method:"POST",body:{
+        pet_id:Number(document.getElementById("taskPetId").value),
+        help_id:document.getElementById("helpId").value?Number(document.getElementById("helpId").value):null,
+        publish_admin_id:Number(document.getElementById("adminId").value),
+        volunteer_id:document.getElementById("taskVolunteerId").value?Number(document.getElementById("taskVolunteerId").value):null,
+        task_address:document.getElementById("taskAddress").value
+    }});
+    e.target.reset(); document.getElementById("adminId").value=user?.id||1; loadRescue(); loadPets();
+});
+document.getElementById("pointForm").addEventListener("submit",async e=>{
+    e.preventDefault();
+    await api("/api/feeds/point/add",{method:"POST",body:{
+        point_name:document.getElementById("pointName").value,
+        address:document.getElementById("pointAddress").value,
+        status:Number(document.getElementById("pointStatus").value)
+    }});
+    e.target.reset(); loadFeed();
+});
+
+Promise.all([loadStats(),loadUsers(),loadVolunteers(),loadPets(),loadAdoptions(),loadRescue(),loadFeed()])
+    .catch(err=>showMessage("adminMsg",err.message,true));
+</script>
+</body>
+</html>

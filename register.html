@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main style="max-width:560px">
+    <section class="panel">
+        <h2>用户注册</h2>
+        <form id="registerForm">
+            <label>用户名<input id="username" required></label>
+            <label>密码<input id="password" type="password" required></label>
+            <label>姓名<input id="realName"></label>
+            <label>手机号<input id="phone"></label>
+            <input id="role" type="hidden" value="0">
+            <p class="muted">志愿者身份请注册后在个人中心提交认证资料，由管理员审核。</p>
+            <button type="submit" style="width:100%;margin-top:12px">注册</button>
+        </form>
+        <p class="muted" style="text-align:center;margin-top:14px">
+            已有账号？<a id="loginLink" href="/login">去登录</a>
+        </p>
+        <div id="msg" class="message"></div>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("register");
+document.getElementById("loginLink").href = pageHref("/login", "login.html");
+document.getElementById("registerForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/users/register", {
+            method: "POST",
+            body: {
+                username: document.getElementById("username").value,
+                password: document.getElementById("password").value,
+                real_name: document.getElementById("realName").value,
+                phone: document.getElementById("phone").value,
+                role: Number(document.getElementById("role").value),
+            },
+        });
+        showMessage("msg", "注册成功");
+        setTimeout(() => location.href = pageHref("/login", "login.html"), 700);
+    } catch (err) {
+        showMessage("msg", err.message, true);
+    }
+});
+</script>
+</body>
+</html>

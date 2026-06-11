@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>投喂管理</title>
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<main>
+    <section class="panel">
+        <h2>投喂点位</h2>
+        <table>
+            <thead>
+            <tr><th>ID</th><th>点位</th><th>地址</th><th>状态</th></tr>
+            </thead>
+            <tbody id="pointRows"></tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>登记投喂记录</h2>
+        <form id="feedForm" class="grid">
+            <label>志愿者ID<input id="volunteerId" type="number" required></label>
+            <label>投喂点位<select id="pointId" required></select></label>
+            <label style="grid-column:1/-1">投喂说明<textarea id="feedDesc"></textarea></label>
+            <label>图片路径<input id="feedImage"></label>
+            <button type="submit">提交投喂记录</button>
+        </form>
+        <div id="feedMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>登记物资补给</h2>
+        <form id="supplyForm" class="grid">
+            <label>志愿者ID<input id="supplyVolunteerId" type="number" required></label>
+            <label>投喂点位<select id="supplyPointId" required></select></label>
+            <label style="grid-column:1/-1">物资说明<textarea id="supplyDesc"></textarea></label>
+            <label>图片路径<input id="supplyImage"></label>
+            <button type="submit">提交补给记录</button>
+        </form>
+        <div id="supplyMsg" class="message"></div>
+    </section>
+
+    <section class="panel">
+        <h2>我的投喂记录</h2>
+        <table>
+            <thead>
+            <tr><th>点位</th><th>地址</th><th>说明</th><th>时间</th></tr>
+            </thead>
+            <tbody id="myFeedRows"></tbody>
+        </table>
+    </section>
+</main>
+<script src="/static/app.js"></script>
+<script>
+initNav("feed");
+const user = currentUser();
+if (user) {
+    document.getElementById("volunteerId").value = user.id;
+    document.getElementById("supplyVolunteerId").value = user.id;
+}
+
+async function loadPoints() {
+    const points = await api("/api/feeds/point/all");
+    renderRows("pointRows", points, ["id", "point_name", "address", (p) => `<span class="badge">${escapeHtml(p.status_name)}</span>`]);
+    await fillSelect("pointId", points, "id", (p) => `${p.point_name} · ${p.address}`);
+    await fillSelect("supplyPointId", points, "id", (p) => `${p.point_name} · ${p.address}`);
+}
+
+async function loadMine() {
+    const uid = document.getElementById("volunteerId").value;
+    if (!uid) return;
+    const rows = await api(`/api/feeds/record/my/${uid}`);
+    renderRows("myFeedRows", rows, ["point_name", "address", "feed_desc", (r) => dateText(r.feed_time)]);
+}
+
+document.getElementById("feedForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/feeds/record/add", {
+            method: "POST",
+            body: {
+                point_id: Number(document.getElementById("pointId").value),
+                volunteer_id: Number(document.getElementById("volunteerId").value),
+                feed_desc: document.getElementById("feedDesc").value,
+                feed_image: document.getElementById("feedImage").value,
+            },
+        });
+        showMessage("feedMsg", "投喂记录已提交");
+        await loadMine();
+    } catch (err) {
+        showMessage("feedMsg", err.message, true);
+    }
+});
+
+document.getElementById("supplyForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+        await api("/api/feeds/supply/add", {
+            method: "POST",
+            body: {
+                point_id: Number(document.getElementById("supplyPointId").value),
+                volunteer_id: Number(document.getElementById("supplyVolunteerId").value),
+                supply_desc: document.getElementById("supplyDesc").value,
+                supply_image: document.getElementById("supplyImage").value,
+            },
+        });
+        showMessage("supplyMsg", "物资补给记录已提交");
+    } catch (err) {
+        showMessage("supplyMsg", err.message, true);
+    }
+});
+
+loadPoints().then(loadMine).catch((err) => showMessage("feedMsg", err.message, true));
+</script>
+</body>
+</html>
